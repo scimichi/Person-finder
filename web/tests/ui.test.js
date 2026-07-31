@@ -203,6 +203,20 @@ const TILE = Buffer.from(
   const ctx = await browser.newContext({ ...devices['iPhone 13'], isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => consoleErrors.push(`[plain] pageerror: ${e.message}`));
+
+  // Serve placeholder config rather than whatever the repo's copy holds — once
+  // someone fills in their real keys, the committed file is configured and this
+  // case could never fire.
+  await ctx.route('**/config.js', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      body:
+        "window.PF_CONFIG = { SUPABASE_URL: 'https://your-project-ref.supabase.co', " +
+        "SUPABASE_ANON_KEY: 'your-anon-key' };",
+    }),
+  );
+
   await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
   const notice = await page.locator('#auth-error').textContent();

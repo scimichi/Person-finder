@@ -20,15 +20,34 @@ const STALE_AFTER_MS = 15 * 60 * 1000;
 const POLL_MS = 45_000;
 
 const cfg = window.PF_CONFIG || {};
+
+/**
+ * The Supabase dashboard shows several URLs on one page, and the REST endpoint
+ * (`…/rest/v1/`) is the one people reach for. supabase-js wants the bare
+ * project URL and appends its own paths, so the wrong one fails with an error
+ * that points nowhere near the cause. Trim it back rather than making that
+ * someone else's problem.
+ */
+function normalizeSupabaseUrl(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(rest|auth|storage|realtime|functions)\/v\d+$/, '')
+    .replace(/\/+$/, '');
+}
+
+const SUPABASE_URL = normalizeSupabaseUrl(cfg.SUPABASE_URL);
+const SUPABASE_ANON_KEY = String(cfg.SUPABASE_ANON_KEY || '').trim();
+
 const configured =
-  cfg.SUPABASE_URL &&
-  cfg.SUPABASE_ANON_KEY &&
-  !cfg.SUPABASE_URL.includes('your-project-ref') &&
-  !cfg.SUPABASE_ANON_KEY.includes('your-anon-key');
+  SUPABASE_URL &&
+  SUPABASE_ANON_KEY &&
+  !SUPABASE_URL.includes('your-project-ref') &&
+  !SUPABASE_ANON_KEY.includes('your-anon-key');
 
 const sb =
   !DEMO && configured
-    ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
         realtime: { params: { eventsPerSecond: 4 } },
       })
@@ -157,6 +176,21 @@ function friendlyError(error) {
     NO_SUCH_SHARE: 'That connection has already ended.',
   };
   for (const [code, message] of Object.entries(map)) if (raw.includes(code)) return message;
+
+  // Comes from Supabase's API gateway, not the app. Almost always a key that
+  // was copied by hand and lost a character, so say so rather than echoing a
+  // three-word error that gives the reader nowhere to go.
+  if (/Invalid API key/i.test(raw)) {
+    return (
+      'Supabase rejected the key in config.js. Re-copy it from ' +
+      'Project Settings → API Keys using the copy button (selecting it by hand ' +
+      'usually drops a character), and check the URL has no /rest/v1 on the end.'
+    );
+  }
+  if (/legacy api keys are disabled/i.test(raw)) {
+    return 'This project has legacy keys turned off — use the publishable key instead.';
+  }
+
   if (/Invalid login/i.test(raw)) return 'Wrong email or password.';
   if (/already registered/i.test(raw)) return 'That email already has an account. Try signing in.';
   if (/network|fetch|Failed to fetch/i.test(raw)) return 'No connection. Check your internet.';

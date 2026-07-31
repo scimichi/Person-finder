@@ -6,10 +6,28 @@ import { AppState } from 'react-native';
 
 const extra = Constants.expoConfig?.extra ?? {};
 
-const supabaseUrl: string =
-  process.env.EXPO_PUBLIC_SUPABASE_URL ?? (extra.supabaseUrl as string) ?? '';
-const supabaseAnonKey: string =
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? (extra.supabaseAnonKey as string) ?? '';
+/**
+ * The Supabase dashboard shows several URLs on one page, and the REST endpoint
+ * (`…/rest/v1/`) is the obvious-looking one. supabase-js wants the bare project
+ * URL and appends its own paths, so the wrong one fails with an error that
+ * points nowhere near the cause. Trim it back instead.
+ */
+function normalizeSupabaseUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(rest|auth|storage|realtime|functions)\/v\d+$/, '')
+    .replace(/\/+$/, '');
+}
+
+const supabaseUrl: string = normalizeSupabaseUrl(
+  process.env.EXPO_PUBLIC_SUPABASE_URL ?? (extra.supabaseUrl as string) ?? '',
+);
+const supabaseAnonKey: string = (
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+  (extra.supabaseAnonKey as string) ??
+  ''
+).trim();
 
 if (!supabaseUrl || !supabaseAnonKey) {
   // Failing loudly here saves a long debugging session later — every network
