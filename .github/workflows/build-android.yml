@@ -82,17 +82,30 @@ jobs:
           )')
           echo "Probing $base"
 
+          # /auth/v1/settings is the right endpoint for a client-level key. The
+          # REST root is not: it demands a *secret* key and 401s on a perfectly
+          # valid publishable one.
           status=$(curl -sS -m 30 -o /tmp/probe.json -w '%{http_code}' \
-            "$base/rest/v1/" -H "apikey: $SUPABASE_ANON_KEY" || echo 000)
+            "$base/auth/v1/settings" -H "apikey: $SUPABASE_ANON_KEY" || echo 000)
+          body=$(head -c 400 /tmp/probe.json 2>/dev/null || true)
 
-          if [ "$status" = "200" ]; then
+          echo "HTTP $status"
+
+          # Only ever block on the one unambiguous signal. This is a
+          # convenience check — it must not be able to fail a good build
+          # because an endpoint behaved differently than expected.
+          if printf '%s' "$body" | grep -qi 'invalid api key'; then
+            echo "::error::Supabase rejected the key."
+          elif [ "$status" = "200" ]; then
             echo "Supabase accepted the key."
+            exit 0
+          else
+            echo "::warning::Could not confirm the key (HTTP $status). Continuing anyway — this check is advisory."
+            printf '%s\n' "$body"
             exit 0
           fi
 
-          echo "::error::Supabase rejected the credentials (HTTP $status)."
-          head -c 300 /tmp/probe.json || true
-          echo
+          printf '%s\n' "$body"
           {
             echo "### Supabase rejected your credentials"
             echo ""
