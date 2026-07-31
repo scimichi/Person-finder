@@ -14,10 +14,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   newArchEnabled: true,
 
-  splash: {
-    backgroundColor: '#0B1220',
-    resizeMode: 'contain',
-  },
+  icon: './assets/icon.png',
 
   ios: {
     supportsTablet: true,
@@ -40,6 +37,7 @@ const config: ExpoConfig = {
   android: {
     package: 'com.personfinder.app',
     adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#0B1220',
     },
     edgeToEdgeEnabled: true,
@@ -61,6 +59,18 @@ const config: ExpoConfig = {
 
   plugins: [
     'expo-router',
+    [
+      // Must supply an image: the plugin emits a reference to a
+      // `splashscreen_logo` drawable either way, and Android resource linking
+      // fails outright if nothing was generated to satisfy it.
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 180,
+        resizeMode: 'contain',
+        backgroundColor: '#0B1220',
+      },
+    ],
     [
       'expo-location',
       {
