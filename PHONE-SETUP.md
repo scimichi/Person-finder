@@ -114,18 +114,29 @@ Go to
 Go to
 `https://github.com/scimichi/Person-finder/settings/pages`
 
-- **Source**: `Deploy from a branch`
-- **Branch**: `claude/location-tracking-app-4k3i6q`
-- **Folder**: `/web` ← easy to miss, it defaults to `/`
-- Tap **Save**
+Under **Build and deployment** → **Source**, choose **GitHub Actions**.
 
-Wait a minute, reload the page, and it shows your live URL:
+That's the whole setting — there's no branch or folder to pick.
+
+> "Deploy from a branch" only ever offers the repository root or `/docs`, and
+> the site lives in `web/`. The `Deploy web page` workflow publishes that folder
+> directly, which is why the source has to be GitHub Actions.
+
+Now run it once:
+
+- Go to `https://github.com/scimichi/Person-finder/actions`
+- Tap **Deploy web page** in the left sidebar
+- **Run workflow** → **Run workflow**
+
+It takes under a minute. When it's green, tap the run — the summary shows:
 
 ```
 https://scimichi.github.io/Person-finder/
 ```
 
 That's **your app**. Save it in your notes.
+
+From now on it redeploys by itself whenever anything in `web/` changes.
 
 ---
 
@@ -262,7 +273,8 @@ Credentials** → **Set up a new keystore**, then re-run.
 `web/config.js` wasn't saved properly. Redo step 10 and check the quotes survived.
 
 **GitHub Pages shows 404**
-The folder wasn't set to `/web` in step 11.
+**Settings → Pages → Source** needs to be **GitHub Actions**, not "Deploy from
+a branch". Set it, then re-run the **Deploy web page** workflow.
 
 **"No one has that Finder ID"**
 Codes never contain **O**, **I**, **L** or **U** — those are zeros and ones. Have

@@ -85,10 +85,15 @@ git push
 ```
 
 Then on GitHub: your repo → **Settings** → **Pages** → under *Build and
-deployment* set **Source** to `Deploy from a branch`, **Branch** to
-`claude/location-tracking-app-4k3i6q`, folder to **`/web`** → **Save**.
+deployment* set **Source** to **`GitHub Actions`**. There is no branch or folder
+to choose.
 
-Wait a minute or two, refresh, and GitHub shows your URL:
+> Pages' "deploy from a branch" mode can only serve the repository root or
+> `/docs` — it cannot be pointed at `web/`. The `Deploy web page` workflow
+> publishes that folder instead, and re-runs whenever `web/` changes.
+
+Then run it once: **Actions** → **Deploy web page** → **Run workflow**. Under a
+minute later the run summary shows your URL:
 
 ```
 https://scimichi.github.io/Person-finder/
@@ -286,8 +291,9 @@ It's a PWA and caches itself. Close it fully and reopen, or open the URL in
 Safari and pull down to refresh.
 
 **GitHub Pages shows a 404**
-Check the folder is set to `/web`, not `/` or `/docs`, and that you pushed
-`web/config.js`.
+Check **Settings → Pages → Source** is set to `GitHub Actions` (not "Deploy
+from a branch"), and that the `Deploy web page` workflow has run green at least
+once.
 
 ---
 

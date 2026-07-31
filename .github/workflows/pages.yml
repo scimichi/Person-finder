@@ -1,0 +1,72 @@
+name: Deploy web page
+
+# Publishes the web/ folder to GitHub Pages.
+#
+# "Deploy from a branch" can only serve the repository root or /docs — there is
+# no way to point it at web/. Deploying through Actions instead lets us publish
+# exactly that folder without rearranging the repo.
+#
+# One-time setup: Settings -> Pages -> Source -> "GitHub Actions".
+
+on:
+  push:
+    branches:
+      - claude/location-tracking-app-4k3i6q
+    paths:
+      - 'web/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let a running deploy finish rather than cancelling it — a half-published
+# site is worse than a slightly stale one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish web/
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Warn if config.js was never filled in
+        run: |
+          if grep -q 'your-project-ref\|your-anon-key' web/config.js; then
+            echo "::warning::web/config.js still has placeholder values — the published page will show 'Not connected yet'. Edit web/config.js with your Supabase URL and anon key."
+          else
+            echo "config.js looks configured."
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the web folder
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Show the URL
+        run: |
+          {
+            echo "## Your page is live"
+            echo ""
+            echo "**${{ steps.deployment.outputs.page_url }}**"
+            echo ""
+            echo "Open that in Safari on the iPhone, then Share → Add to Home Screen."
+            echo "Add \`?demo=1\` to the end to preview the interface with sample data."
+          } >> "$GITHUB_STEP_SUMMARY"

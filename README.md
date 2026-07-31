@@ -132,9 +132,12 @@ Skip Google Maps entirely. Two steps:
 `web/config.js`, then publish the `web/` folder. It's plain static files — no
 build step:
 
-- **GitHub Pages** — push this branch, then Settings → Pages → deploy from
-  branch, folder `/web`. Your URL will be
-  `https://<user>.github.io/Person-finder/`.
+- **GitHub Pages** — Settings → Pages → set **Source** to `GitHub Actions`,
+  then run the `Deploy web page` workflow once. It publishes the `web/` folder
+  and redeploys on every change to it. Your URL will be
+  `https://<user>.github.io/Person-finder/`. (Pages' "deploy from a branch"
+  option can only serve the repo root or `/docs`, which is why this goes
+  through a workflow.)
 - **Netlify / Vercel / Cloudflare Pages** — drag the `web/` folder onto their
   dashboard.
 
