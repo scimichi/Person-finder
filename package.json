@@ -9,7 +9,10 @@
     "ios": "expo run:ios",
     "prebuild": "expo prebuild --clean",
     "typecheck": "tsc --noEmit",
-    "doctor": "npx expo-doctor"
+    "doctor": "npx expo-doctor",
+    "test:web": "node web/tests/ui.test.js",
+    "test:db": "./supabase/tests/run.sh",
+    "serve:web": "node -e \"const h=require('http'),f=require('fs'),q=require('path');h.createServer((r,s)=>{const u=decodeURIComponent(r.url.split('?')[0]);const x=q.join(__dirname,'web',u==='/'?'index.html':u);if(!f.existsSync(x)||f.statSync(x).isDirectory()){s.writeHead(404);return s.end()}s.writeHead(200,{'Content-Type':{'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'}[q.extname(x)]||'application/octet-stream'});f.createReadStream(x).pipe(s)}).listen(8080,()=>console.log('http://localhost:8080'))\""
   },
   "dependencies": {
     "@expo/vector-icons": "^14.1.0",
@@ -40,6 +43,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.0.10",
+    "playwright": "^1.52.0",
     "typescript": "~5.8.3"
   }
 }

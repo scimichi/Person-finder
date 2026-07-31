@@ -1,11 +1,22 @@
 # Person Finder
 
-Live location sharing between an iPhone and an Android phone. One Expo codebase
-runs on both.
+Live location sharing between an iPhone and an Android phone.
 
 Everyone gets a permanent 7-character **Finder ID**. You type someone's ID, they
 tap **Allow** once, and from then on they're on your map — you never add them
 again.
+
+There are two front ends, both talking to the same Supabase project:
+
+| | `web/` — browser | `app/` — native (Expo) |
+|---|---|---|
+| Viewing people on a map | ✅ | ✅ |
+| Sharing your own location | only while the page is open | ✅ background, screen off |
+| Install cost | none, it's a URL | free on Android; needs a $99/yr Apple account for iOS |
+
+**If you don't want to pay Apple:** put the free Android app on the phone that
+needs to be *found*, and use the web page on the iPhone that does the *finding*.
+That covers the usual case completely — see [Setup B](#setup-b--no-apple-account).
 
 ---
 
@@ -29,6 +40,16 @@ again.
   authorisation on iOS. Roughly every 30 seconds or 40 metres, batched by the OS
   when the screen is off.
 
+### Why the browser can't do background sharing
+
+`navigator.geolocation` only runs while the page is open and awake. Both iOS and
+Android suspend background tabs within seconds of the screen locking, and no
+amount of service-worker or wake-lock work changes that — the platforms
+deliberately reserve background location for installed apps. So the web build
+can *view* everyone perfectly, and can *send* your own position while you're
+looking at it, but it cannot be the thing that keeps a phone findable in a
+pocket. That's what the Android app is for.
+
 ### A deliberate design decision
 
 This app cannot track someone silently, and that isn't an oversight:
@@ -47,6 +68,10 @@ only version that actually keeps working on a real phone.
 ---
 
 ## Setup
+
+Everything starts with Supabase — both front ends need it. Google Maps keys are
+only needed for the native app; the web build uses OpenStreetMap and needs no
+key or billing account at all.
 
 ### 1. Install
 
@@ -72,7 +97,42 @@ Create a free project at [supabase.com](https://supabase.com), then:
 If you use the Supabase CLI instead, `supabase db push` picks up the migration
 automatically.
 
+<a name="setup-b--no-apple-account"></a>
+### Setup B — no Apple account
+
+Skip Google Maps entirely. Two steps:
+
+**Put the web viewer online.** Paste your Supabase URL and anon key into
+`web/config.js`, then publish the `web/` folder. It's plain static files — no
+build step:
+
+- **GitHub Pages** — push this branch, then Settings → Pages → deploy from
+  branch, folder `/web`. Your URL will be
+  `https://<user>.github.io/Person-finder/`.
+- **Netlify / Vercel / Cloudflare Pages** — drag the `web/` folder onto their
+  dashboard.
+
+It must be served over **HTTPS**, or browsers will refuse to give the page
+location access at all.
+
+Then on the iPhone: open the URL in Safari → **Share** → **Add to Home Screen**.
+It gets an icon and opens without browser chrome, so it behaves like an app.
+
+To preview the interface before wiring up Supabase, add `?demo=1` to the URL —
+it runs on sample data with no backend.
+
+**Put the free app on the Android phone.** Follow step 4 below, Android only.
+That phone is now findable with the screen off; the iPhone just opens the web
+page.
+
+The anon key in `web/config.js` is meant to be public — it's the same key that
+ships inside every mobile app, and Row Level Security is what actually protects
+the data. Never put the `service_role` key there.
+
 ### 3. Google Maps
+
+*Native app only — skip this if you're doing Setup B.*
+
 
 In the [Google Cloud console](https://console.cloud.google.com):
 
@@ -119,12 +179,15 @@ npx expo run:ios        # needs Xcode, macOS only
 
 ## Using it
 
-**On her phone:** sign up → **Settings** → turn on **Share my location** →
-choose **Allow all the time** when Android asks. Read her Finder ID off the
-Settings screen.
+**On her phone (Android app):** sign up → **Settings** → turn on **Share my
+location** → choose **Allow all the time** when Android asks. Read her Finder ID
+off the Settings screen.
 
-**On your phone:** sign up → **People → Add** → type her Finder ID → she taps
-**Allow** on her phone → she's on your map, permanently.
+**On your phone (web page or app):** sign up → **Add** → type her Finder ID →
+she taps **Allow** on her phone → she's on your map, permanently.
+
+Both front ends share one account system, so you can sign in to the web page and
+the app with the same email and see the same people.
 
 Android will offer to restrict background activity for the app after a while;
 tell it not to, or updates get throttled. Battery optimisation settings on
@@ -148,6 +211,15 @@ other things: a stranger reads zero locations, a pending request leaks nothing,
 one user cannot forge another's position, revoking cuts access immediately, and
 pausing hides the last known position.
 
+The web viewer has its own suite. It drives a real Chromium at iPhone
+dimensions, asserts the map markers, live counts, request flow, code
+normalisation, dark mode and the unconfigured-build notice, and fails on any
+console error. Screenshots land in `web/tests/screenshots/`:
+
+```bash
+npm run test:web
+```
+
 Typecheck and bundle checks:
 
 ```bash
@@ -155,11 +227,22 @@ npm run typecheck
 npx expo export --platform android
 ```
 
+To run the web viewer locally:
+
+```bash
+npm run serve:web        # then open http://localhost:8080/?demo=1
+```
+
 ---
 
 ## Layout
 
 ```
+web/                         browser viewer — static, no build step
+  index.html app.js styles.css
+  config.js                  your Supabase URL + anon key go here
+  vendor/                    leaflet + supabase-js, vendored
+  tests/ui.test.js           real-browser UI suite
 app/                         screens (expo-router)
   (auth)/                    welcome, sign in, sign up
   (tabs)/                    map · people · settings

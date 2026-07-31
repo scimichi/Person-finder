@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Person Finder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#2F6BFF">
+<meta name="description" content="See where your people are, live.">
+
+<!-- Home-screen install on iOS -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Person Finder">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ─────────────────────────────────────────────────────────── loading ── -->
+<div id="boot" class="boot">
+  <div class="spinner"></div>
+</div>
+
+<!-- ────────────────────────────────────────────────────────────── auth ── -->
+<section id="view-auth" class="view auth-view" hidden>
+  <div class="auth-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
+          <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
+        </svg>
+      </div>
+      <h1>Person Finder</h1>
+      <p class="muted">See where your people are, live.</p>
+    </div>
+
+    <div id="auth-error" class="banner banner-danger" hidden></div>
+
+    <form id="auth-form" class="stack" autocomplete="on">
+      <label class="field" id="field-name" hidden>
+        <span>Your name</span>
+        <input type="text" id="input-name" autocomplete="name" placeholder="Mum">
+      </label>
+
+      <label class="field">
+        <span>Email</span>
+        <input type="email" id="input-email" autocomplete="email" inputmode="email"
+               placeholder="you@example.com" required>
+      </label>
+
+      <label class="field">
+        <span>Password</span>
+        <input type="password" id="input-password" autocomplete="current-password"
+               placeholder="At least 8 characters" required>
+      </label>
+
+      <button type="submit" class="btn btn-primary" id="auth-submit">Sign in</button>
+    </form>
+
+    <p class="switch muted">
+      <span id="switch-text">No account yet?</span>
+      <button type="button" class="link" id="auth-switch">Create one</button>
+    </p>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────────────────────────── app ── -->
+<main id="view-app" class="view" hidden>
+
+  <!-- ── map tab ── -->
+  <section id="tab-map" class="tab" data-tab="map">
+    <div id="map" class="map"></div>
+
+    <div class="map-overlay">
+      <div class="pill" id="live-pill">
+        <span class="dot" id="live-dot"></span>
+        <span id="live-text">Loading…</span>
+      </div>
+      <div class="map-actions">
+        <button class="icon-btn" id="btn-fit" title="Show everyone" aria-label="Show everyone">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-add-map" title="Add someone" aria-label="Add someone">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="sheet" id="map-sheet">
+      <div class="grabber"></div>
+      <div id="sheet-body"></div>
+    </div>
+  </section>
+
+  <!-- ── people tab ── -->
+  <section id="tab-people" class="tab" data-tab="people" hidden>
+    <header class="page-head">
+      <h2>People</h2>
+      <button class="btn btn-primary btn-sm" id="btn-add-people">+ Add</button>
+    </header>
+    <div class="page-body" id="people-body"></div>
+  </section>
+
+  <!-- ── settings tab ── -->
+  <section id="tab-settings" class="tab" data-tab="settings" hidden>
+    <header class="page-head"><h2>Settings</h2></header>
+    <div class="page-body" id="settings-body"></div>
+  </section>
+
+  <!-- ── bottom nav ── -->
+  <nav class="tabbar">
+    <button class="tabbtn is-active" data-goto="map">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="m9 4-6 2v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/>
+      </svg>
+      <span>Map</span>
+    </button>
+    <button class="tabbtn" data-goto="people">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M16 19v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11"/>
+      </svg>
+      <span>People</span>
+      <i class="badge" id="tab-badge" hidden></i>
+    </button>
+    <button class="tabbtn" data-goto="settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+      </svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+</main>
+
+<!-- ──────────────────────────────────────────────────────── add dialog ── -->
+<div class="modal" id="modal-add" hidden>
+  <div class="modal-card">
+    <header class="modal-head">
+      <h3>Add someone</h3>
+      <button class="icon-btn ghost" id="btn-close-add" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </header>
+
+    <div id="add-step-entry">
+      <p class="muted">
+        Type their 7-character Finder ID. They'll get a request, and once they allow it
+        they stay on your map for good.
+      </p>
+      <input type="text" id="input-code" class="code-input" maxlength="7" placeholder="ABC1234"
+             autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text">
+      <div id="add-error" class="banner banner-danger" hidden></div>
+      <p class="hint muted">
+        Codes never contain the letters O, I, L or U — if you see one, it's a zero or a one.
+      </p>
+      <button class="btn btn-primary" id="btn-send-request" disabled>Send request</button>
+    </div>
+
+    <div id="add-step-done" hidden>
+      <div class="done-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m22 2-7 20-4-9-9-4 20-7Z"/>
+        </svg>
+      </div>
+      <h4 id="done-title">Request sent</h4>
+      <p class="muted" id="done-body"></p>
+      <button class="btn btn-primary" id="btn-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
