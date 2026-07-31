@@ -192,15 +192,39 @@ jobs:
           # attach to and fails.
           EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
         run: |
-          set -o pipefail
           # --wait blocks until the build finishes; --json gives us the artifact
-          # URL without scraping human-readable output.
+          # URL without scraping human-readable output. stderr carries the
+          # "See logs: https://expo.dev/..." line, which is the only pointer to
+          # why a build failed on Expo's servers — capture it rather than
+          # letting the run end with a bare "Build failed".
+          code=0
           eas build \
             --platform android \
             --profile "${{ inputs.profile }}" \
             --non-interactive \
             --wait \
-            --json > build.json
+            --json > build.json 2> build.err || code=$?
+
+          cat build.err || true
+
+          if [ "$code" -ne 0 ]; then
+            log_url=$(grep -oE 'https://expo\.dev/accounts/[^[:space:]]+/builds/[a-f0-9-]+' build.err | head -1)
+            {
+              echo "## The Android build failed on Expo's servers"
+              echo ""
+              if [ -n "$log_url" ]; then
+                echo "The compile log — this is the only place the actual error appears:"
+                echo ""
+                echo "**[Open the build log]($log_url)**"
+              else
+                echo "Find it at [expo.dev](https://expo.dev) → your project → Builds → the newest one."
+              fi
+              echo ""
+              echo "Scroll to the red step. \"Run gradlew\" failing usually means a"
+              echo "native dependency problem; anything earlier is usually config."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
           url=$(node -e '
             const runs = JSON.parse(require("fs").readFileSync("build.json", "utf8"));
