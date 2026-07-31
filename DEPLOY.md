@@ -149,16 +149,19 @@ Open `eas.json` and fill in the **`preview`** profile:
   "distribution": "internal",
   "env": {
     "EXPO_PUBLIC_SUPABASE_URL": "https://abcdefgh.supabase.co",
-    "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOi...",
-    "GOOGLE_MAPS_ANDROID_KEY": "",
-    "GOOGLE_MAPS_IOS_KEY": ""
+    "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOi..."
   },
   "android": { "buildType": "apk" }
 }
 ```
 
-**Leave the Google Maps keys empty.** She never opens the map — she's the one
-being found. Her map screen will say *"Map not set up on this build"* and
+> ⚠️ **Omit keys you don't have — never set them to `""`.** EAS rejects empty
+> string values (*"is not allowed to be empty"*) and validates *every* profile
+> in the file, not just the one you're building, so one stray `""` anywhere
+> fails the build.
+
+**Don't add the Google Maps keys at all.** She never opens the map — she's the
+one being found. Her map screen will say *"Map not set up on this build"* and
 everything else works normally. Skipping this avoids setting up a Google Cloud
 billing account.
 
