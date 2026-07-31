@@ -8,5 +8,5 @@
 
 window.PF_CONFIG = {
   SUPABASE_URL: 'https://ireuojnfmlgntvgemzmw.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_kkYy55r1ytfQ1FonaGw-K5g_ZC43bR-Y',
+  SUPABASE_ANON_KEY: 'sb_publishable_GQt9D3XPcUYdTnR5byfGVg_0x44fsGi',
 };
