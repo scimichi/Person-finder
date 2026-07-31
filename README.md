@@ -1,0 +1,195 @@
+# Person Finder
+
+Live location sharing between an iPhone and an Android phone. One Expo codebase
+runs on both.
+
+Everyone gets a permanent 7-character **Finder ID**. You type someone's ID, they
+tap **Allow** once, and from then on they're on your map — you never add them
+again.
+
+---
+
+## How it works
+
+```
+   Your iPhone                  Supabase                 Mum's Android
+  ┌───────────┐            ┌──────────────┐            ┌───────────┐
+  │  map of   │◀── live ───│   Postgres   │◀── every ──│ background│
+  │ your      │   updates  │  + Realtime  │   ~30s /   │  location │
+  │ people    │            │  + RLS       │    40m     │  service  │
+  └───────────┘            └──────────────┘            └───────────┘
+```
+
+- **Finder ID** — 7 characters from a Crockford base32 alphabet (no `I`, `L`,
+  `O`, `U`). Typing `O` where a `0` belongs still finds the right person, so a
+  code read out over the phone survives. ~34 billion combinations.
+- **Consent** — adding someone creates a *pending* request. No coordinates move
+  until they accept. Either side can end it at any time.
+- **Background updates** — a foreground service on Android, `Always` location
+  authorisation on iOS. Roughly every 30 seconds or 40 metres, batched by the OS
+  when the screen is off.
+
+### A deliberate design decision
+
+This app cannot track someone silently, and that isn't an oversight:
+
+- The person being tracked must tap **Allow** before any position is sent.
+- Android shows a permanent notification while sharing is on; iOS shows the blue
+  status-bar indicator. Both are required by the OS for background location —
+  no app can hide them.
+- Either side can revoke instantly, and pausing hides the **last known**
+  position too, not just future ones.
+
+Covert tracking is what gets apps removed from both stores, and neither platform
+will let background location run invisibly regardless. Consent-visible is the
+only version that actually keeps working on a real phone.
+
+---
+
+## Setup
+
+### 1. Install
+
+```bash
+npm install
+cp .env.example .env
+```
+
+### 2. Supabase
+
+Create a free project at [supabase.com](https://supabase.com), then:
+
+1. **SQL Editor** → paste the contents of
+   `supabase/migrations/20260101000000_init.sql` → **Run**.
+2. **Project Settings → Data API** → copy the **Project URL** and the **anon**
+   key into `.env`.
+3. **Authentication → Providers → Email** → turn **Confirm email** *off* while
+   testing, so signups work without a round trip to the inbox.
+
+> The anon key is meant to ship inside the app — Row Level Security is what
+> protects the data. Never put the `service_role` key in `.env`.
+
+If you use the Supabase CLI instead, `supabase db push` picks up the migration
+automatically.
+
+### 3. Google Maps
+
+In the [Google Cloud console](https://console.cloud.google.com):
+
+1. Create a project and enable **Maps SDK for Android** and **Maps SDK for iOS**.
+2. Create two API keys and restrict each one:
+   - Android key → restricted to the app's package name
+     (`com.personfinder.app`) plus your signing certificate's SHA-1 fingerprint.
+   - iOS key → restricted to the bundle identifier (`com.personfinder.app`).
+3. Put both in `.env`.
+
+Maps needs a billing account on the Google project, but the free monthly credit
+covers personal use comfortably.
+
+### 4. Build and install
+
+Background location needs native code, so **Expo Go will not work** — you need a
+development build.
+
+```bash
+npm install -g eas-cli
+eas login
+eas build --profile development --platform android   # for Mum's phone
+eas build --profile development --platform ios       # for yours
+```
+
+The Android build produces an `.apk` she can install from a link. The iOS build
+needs an Apple Developer account ($99/yr) to install on a physical device.
+
+Then start the bundler and scan the QR code from the installed app:
+
+```bash
+npx expo start --dev-client
+```
+
+To build locally instead of on EAS:
+
+```bash
+npx expo prebuild --clean
+npx expo run:android    # needs Android Studio
+npx expo run:ios        # needs Xcode, macOS only
+```
+
+---
+
+## Using it
+
+**On her phone:** sign up → **Settings** → turn on **Share my location** →
+choose **Allow all the time** when Android asks. Read her Finder ID off the
+Settings screen.
+
+**On your phone:** sign up → **People → Add** → type her Finder ID → she taps
+**Allow** on her phone → she's on your map, permanently.
+
+Android will offer to restrict background activity for the app after a while;
+tell it not to, or updates get throttled. Battery optimisation settings on
+Samsung and Xiaomi phones are usually the culprit when updates go stale.
+
+---
+
+## Tests
+
+The schema — consent rules, RLS, the Finder ID alphabet — has a real test suite.
+It stands up a throwaway Postgres, shims the few objects Supabase provides
+(`auth.users`, `auth.uid()`, the realtime publication), applies the migration
+unmodified, and asserts the security properties hold:
+
+```bash
+./supabase/tests/run.sh
+```
+
+Needs a local Postgres 15+ (the views use `security_invoker`). It covers, among
+other things: a stranger reads zero locations, a pending request leaks nothing,
+one user cannot forge another's position, revoking cuts access immediately, and
+pausing hides the last known position.
+
+Typecheck and bundle checks:
+
+```bash
+npm run typecheck
+npx expo export --platform android
+```
+
+---
+
+## Layout
+
+```
+app/                         screens (expo-router)
+  (auth)/                    welcome, sign in, sign up
+  (tabs)/                    map · people · settings
+  person/[id].tsx            one person: map, trail, details
+  add-person.tsx             Finder ID entry
+src/
+  lib/tracking.ts            background location task + permissions
+  lib/supabase.ts            client, session persistence
+  lib/api.ts                 typed calls to the RPCs and views
+  state/                     auth + live people providers
+  components/                buttons, cards, code input, map marker
+  theme/                     palette, spacing, map styles
+supabase/
+  migrations/                schema, RLS, RPCs, views
+  tests/                     schema test suite + runner
+```
+
+---
+
+## Notes and limits
+
+- **Battery** — `Accuracy.Balanced` (roughly a city block) rather than
+  `Highest`, with deferred updates while the screen is off. Accurate enough for
+  "where is she", a fraction of the drain.
+- **Stale positions** — anything older than 15 minutes greys out rather than
+  pretending it's live. The distinction between *paused*, *offline*, and *live*
+  is shown everywhere, because a map that silently lies is worse than no map.
+- **Trails** — a breadcrumb is kept at most every 2 minutes per person. There's
+  no automatic cleanup; add a scheduled job to delete rows older than a few days
+  if the table grows.
+- **Push notifications** aren't wired up, so an incoming request is only visible
+  as a badge when the app is opened. `expo-notifications` plus a database
+  webhook would close that gap.
