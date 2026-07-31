@@ -3,14 +3,16 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MapUnavailable } from '@/components/MapUnavailable';
 import { PersonMarker } from '@/components/PersonMarker';
 import { SharingNudge } from '@/components/SharingNudge';
 import { Avatar, EmptyState, shadow, StatusDot } from '@/components/ui';
 import { fetchTrail } from '@/lib/api';
 import { formatAccuracy, formatSpeed, initialsOf, isStale, timeAgo } from '@/lib/format';
+import { canRenderMap, mapProvider, supportsCustomMapStyle } from '@/lib/maps';
 import type { TrackedPerson } from '@/lib/types';
 import { usePeople } from '@/state/PeopleProvider';
 import { colorForId, radius, space, type, useTheme } from '@/theme';
@@ -104,44 +106,54 @@ export default function MapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <MapView
-        ref={mapRef}
-        style={{ flex: 1 }}
-        provider={PROVIDER_GOOGLE}
-        customMapStyle={theme.mode === 'dark' ? darkMapStyle : lightMapStyle}
-        showsUserLocation
-        showsMyLocationButton={false}
-        showsCompass={false}
-        toolbarEnabled={false}
-        onPress={() => setSelectedId(null)}
-        initialRegion={{
-          latitude: 20,
-          longitude: 0,
-          latitudeDelta: 100,
-          longitudeDelta: 100,
-        }}
-      >
-        {selected && trail.length > 1 && (
-          <Polyline
-            coordinates={trail}
-            strokeColor={colorForId(selected.user_id)}
-            strokeWidth={4}
-            lineCap="round"
-          />
-        )}
+      {!canRenderMap ? (
+        <MapUnavailable />
+      ) : (
+        <MapView
+          ref={mapRef}
+          style={{ flex: 1 }}
+          provider={mapProvider}
+          customMapStyle={
+            supportsCustomMapStyle
+              ? theme.mode === 'dark'
+                ? darkMapStyle
+                : lightMapStyle
+              : undefined
+          }
+          showsUserLocation
+          showsMyLocationButton={false}
+          showsCompass={false}
+          toolbarEnabled={false}
+          onPress={() => setSelectedId(null)}
+          initialRegion={{
+            latitude: 20,
+            longitude: 0,
+            latitudeDelta: 100,
+            longitudeDelta: 100,
+          }}
+        >
+          {selected && trail.length > 1 && (
+            <Polyline
+              coordinates={trail}
+              strokeColor={colorForId(selected.user_id)}
+              strokeWidth={4}
+              lineCap="round"
+            />
+          )}
 
-        {located.map((person) => (
-          <Marker
-            key={person.user_id}
-            coordinate={{ latitude: person.lat!, longitude: person.lng! }}
-            onPress={() => focusOn(person)}
-            tracksViewChanges={false}
-            anchor={{ x: 0.5, y: 1 }}
-          >
-            <PersonMarker person={person} selected={person.user_id === selectedId} />
-          </Marker>
-        ))}
-      </MapView>
+          {located.map((person) => (
+            <Marker
+              key={person.user_id}
+              coordinate={{ latitude: person.lat!, longitude: person.lng! }}
+              onPress={() => focusOn(person)}
+              tracksViewChanges={false}
+              anchor={{ x: 0.5, y: 1 }}
+            >
+              <PersonMarker person={person} selected={person.user_id === selectedId} />
+            </Marker>
+          ))}
+        </MapView>
+      )}
 
       {/* --------------------------------------------------------- header -- */}
       <SafeAreaView style={{ position: 'absolute', top: 0, left: 0, right: 0 }} edges={['top']}>

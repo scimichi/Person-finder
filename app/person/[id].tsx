@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MapUnavailable } from '@/components/MapUnavailable';
 import { PersonMarker } from '@/components/PersonMarker';
 import { Avatar, Button, Card, SectionHeader } from '@/components/ui';
 import { endShare, fetchTrail, friendlyError } from '@/lib/api';
@@ -16,6 +17,7 @@ import {
   prettyFinderId,
   timeAgo,
 } from '@/lib/format';
+import { canRenderMap, mapProvider, supportsCustomMapStyle } from '@/lib/maps';
 import { usePeople } from '@/state/PeopleProvider';
 import { colorForId, radius, space, type, useTheme } from '@/theme';
 import { darkMapStyle, lightMapStyle } from '@/theme/mapStyle';
@@ -115,12 +117,22 @@ export default function PersonDetail() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: 0, gap: space.lg }}>
-        {hasFix ? (
+        {hasFix && !canRenderMap ? (
+          <View style={{ height: 200, borderRadius: radius.lg, overflow: 'hidden' }}>
+            <MapUnavailable compact />
+          </View>
+        ) : hasFix ? (
           <View style={{ height: 260, borderRadius: radius.lg, overflow: 'hidden' }}>
             <MapView
               style={{ flex: 1 }}
-              provider={PROVIDER_GOOGLE}
-              customMapStyle={theme.mode === 'dark' ? darkMapStyle : lightMapStyle}
+              provider={mapProvider}
+              customMapStyle={
+                supportsCustomMapStyle
+                  ? theme.mode === 'dark'
+                    ? darkMapStyle
+                    : lightMapStyle
+                  : undefined
+              }
               // Static preview — the detail screen is for reading, the map tab
               // is for panning around.
               scrollEnabled={false}

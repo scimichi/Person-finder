@@ -86,9 +86,16 @@ only version that actually keeps working on a real phone.
 
 ## Setup
 
+**→ [DEPLOY.md](DEPLOY.md) is the step-by-step walkthrough** — Supabase, putting
+the web page online, building the APK, sending it, and the Android battery
+settings that otherwise break background sharing. Start there.
+
+The rest of this section is the reference version.
+
 Everything starts with Supabase — both front ends need it. Google Maps keys are
-only needed for the native app; the web build uses OpenStreetMap and needs no
-key or billing account at all.
+optional: the web build uses OpenStreetMap, iOS falls back to Apple Maps, and an
+Android build without a key shows an explanatory placeholder instead of the map
+while location sharing keeps working normally.
 
 ### 1. Install
 
@@ -171,18 +178,26 @@ development build.
 ```bash
 npm install -g eas-cli
 eas login
-eas build --profile development --platform android   # for Mum's phone
-eas build --profile development --platform ios       # for yours
+eas build --profile preview --platform android    # standalone APK
 ```
 
-The Android build produces an `.apk` she can install from a link. The iOS build
-needs an Apple Developer account ($99/yr) to install on a physical device.
+Fill in the `preview` profile's `env` block in `eas.json` first — EAS builds on
+its own servers and does not upload your gitignored `.env`, so keys set there
+will not reach the build.
 
-Then start the bundler and scan the QR code from the installed app:
+Use `preview`, not `development`: the development profile produces a client that
+only runs while your machine is serving JS over Metro. `preview` produces a
+standalone APK that works on its own, which is what you send to someone else.
+
+For live-reload development against a dev client:
 
 ```bash
+eas build --profile development --platform android
 npx expo start --dev-client
 ```
+
+iOS builds need an Apple Developer account ($99/yr) to install on a physical
+device — use the web viewer instead.
 
 To build locally instead of on EAS:
 
