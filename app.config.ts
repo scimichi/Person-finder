@@ -81,6 +81,14 @@ const config: ExpoConfig = {
   extra: {
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+
+    // EAS needs to know which project on expo.dev this build belongs to.
+    // Supplied by the environment so the repo isn't tied to one Expo account —
+    // set EXPO_PROJECT_ID (locally, `eas init` writes it for you). Unset is
+    // fine for `expo start`; only cloud builds require it.
+    eas: {
+      projectId: process.env.EXPO_PROJECT_ID,
+    },
   },
 };
 

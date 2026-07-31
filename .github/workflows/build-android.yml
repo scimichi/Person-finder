@@ -1,0 +1,166 @@
+name: Build Android APK
+
+# Builds the installable APK without needing a computer. Open the Actions tab,
+# tap "Run workflow", and the finished link appears in the run summary — which
+# is the whole point: you can drive this from a phone.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   EXPO_TOKEN          from expo.dev -> Account settings -> Access tokens
+#   EXPO_PROJECT_ID     from expo.dev -> Projects -> your project -> the ID
+#                       shown on its overview page (a uuid)
+#   SUPABASE_URL        Supabase -> Project Settings -> Data API -> Project URL
+#   SUPABASE_ANON_KEY   the same page's "anon public" key
+#
+# Optional:
+#   GOOGLE_MAPS_ANDROID_KEY  only if you want the map to draw inside the Android
+#                            app. Leave it unset otherwise — the app explains
+#                            itself and location sharing works regardless.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Build profile (preview = standalone APK you can send to someone)'
+        type: choice
+        default: preview
+        options: [preview, development, production]
+
+jobs:
+  build:
+    name: Build APK on EAS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Fail early if secrets are missing
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          missing=""
+          [ -z "$EXPO_TOKEN" ]        && missing="$missing EXPO_TOKEN"
+          [ -z "$EXPO_PROJECT_ID" ]   && missing="$missing EXPO_PROJECT_ID"
+          [ -z "$SUPABASE_URL" ]      && missing="$missing SUPABASE_URL"
+          [ -z "$SUPABASE_ANON_KEY" ] && missing="$missing SUPABASE_ANON_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing"
+            {
+              echo "### Setup needed"
+              echo ""
+              echo "Add these under **Settings → Secrets and variables → Actions**:"
+              echo ""
+              for s in $missing; do echo "- \`$s\`"; done
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All required secrets present."
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # EAS builds on Expo's servers and reads env from eas.json, not from this
+      # runner's environment — so the values have to be written into the file
+      # before the build is submitted. This edit is never committed.
+      - name: Inject config into eas.json
+        env:
+          PROFILE: ${{ inputs.profile }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const profile = process.env.PROFILE;
+            const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            const target = eas.build[profile];
+            if (!target) throw new Error("No such profile in eas.json: " + profile);
+            target.env = {
+              ...(target.env || {}),
+              EXPO_PUBLIC_SUPABASE_URL: process.env.SUPABASE_URL,
+              EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+              GOOGLE_MAPS_ANDROID_KEY: process.env.GOOGLE_MAPS_ANDROID_KEY || "",
+            };
+            fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2) + "\n");
+            const shown = { ...target.env };
+            shown.EXPO_PUBLIC_SUPABASE_ANON_KEY = "(set, hidden)";
+            console.log("Profile:", profile, shown);
+          '
+
+      - name: Build
+        id: build
+        env:
+          # app.config.ts reads this to tell EAS which expo.dev project to
+          # build under. Without it a non-interactive build has nothing to
+          # attach to and fails.
+          EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
+        run: |
+          set -o pipefail
+          # --wait blocks until the build finishes; --json gives us the artifact
+          # URL without scraping human-readable output.
+          eas build \
+            --platform android \
+            --profile "${{ inputs.profile }}" \
+            --non-interactive \
+            --wait \
+            --json > build.json
+
+          url=$(node -e '
+            const runs = JSON.parse(require("fs").readFileSync("build.json", "utf8"));
+            const build = Array.isArray(runs) ? runs[0] : runs;
+            process.stdout.write(build.artifacts?.buildUrl || build.artifacts?.applicationArchiveUrl || "");
+          ')
+
+          if [ -z "$url" ]; then
+            echo "::error::Build finished but no artifact URL was returned. Check the EAS dashboard."
+            exit 1
+          fi
+
+          echo "apk_url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the link
+        if: success()
+        run: |
+          {
+            echo "## Your APK is ready"
+            echo ""
+            echo "**[Tap here to download](${{ steps.build.outputs.apk_url }})**"
+            echo ""
+            echo "Send that link to whoever needs the app — they open it on their"
+            echo "Android phone and tap the downloaded file to install."
+            echo ""
+            echo "Android will warn about installing from an unknown source, and"
+            echo "Play Protect may say \"unsafe app blocked\". Both are normal for"
+            echo "an app you built yourself: choose **Allow from this source**, and"
+            echo "**More details → Install anyway**."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a credentials failure
+        if: failure()
+        run: |
+          {
+            echo "### If the build failed asking about a keystore"
+            echo ""
+            echo "EAS normally generates an Android signing key by itself on the"
+            echo "first run. If it refused to in non-interactive mode, generate one"
+            echo "once from the Expo website:"
+            echo ""
+            echo "1. Go to **expo.dev → your project → Credentials → Android**"
+            echo "2. Choose **Build Credentials → Set up a new keystore**"
+            echo "3. Re-run this workflow"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -86,9 +86,11 @@ only version that actually keeps working on a real phone.
 
 ## Setup
 
-**→ [DEPLOY.md](DEPLOY.md) is the step-by-step walkthrough** — Supabase, putting
-the web page online, building the APK, sending it, and the Android battery
-settings that otherwise break background sharing. Start there.
+Two walkthroughs, depending on what you're working from:
+
+- **[PHONE-SETUP.md](PHONE-SETUP.md)** — no computer at all. Everything happens
+  in a phone browser, and GitHub Actions builds the APK for you.
+- **[DEPLOY.md](DEPLOY.md)** — from a computer, using the terminal.
 
 The rest of this section is the reference version.
 
