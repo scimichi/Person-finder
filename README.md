@@ -18,6 +18,23 @@ There are two front ends, both talking to the same Supabase project:
 needs to be *found*, and use the web page on the iPhone that does the *finding*.
 That covers the usual case completely — see [Setup B](#setup-b--no-apple-account).
 
+### The common case: one person finds, one person is found
+
+Tracking usually only needs to go one way — say an Android phone that should be
+findable, and an iPhone doing the looking. Nothing has to be installed on the
+iPhone at all:
+
+| | Android (being found) | iPhone (doing the finding) |
+|---|---|---|
+| Installs | the free APK | nothing — a bookmarked web page |
+| Costs | £0 | £0 |
+| Does | shares location in the background | views the map |
+| One-time setup | sign up, turn sharing on, tap **Allow** | sign up, type her Finder ID |
+
+The web page never asks the viewer for location permission and never sends their
+position — sharing from a browser is off by default and has to be switched on
+deliberately. Only the Android phone broadcasts.
+
 ---
 
 ## How it works

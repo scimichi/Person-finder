@@ -34,6 +34,33 @@ const sb =
       })
     : null;
 
+/* Whether THIS browser acts as a sender.
+ *
+ * Deliberately per-device and default-off. Most people open the web page only
+ * to look at someone else; auto-starting a location watch just because the
+ * account permits sharing would prompt a viewer for a permission they never
+ * asked for, and start uploading their position if they tapped through it.
+ * Background sharing is the installed app's job anyway.
+ */
+const WEB_SHARE_KEY = 'pf.share-from-this-browser';
+
+function webSharingOn() {
+  try {
+    return localStorage.getItem(WEB_SHARE_KEY) === '1';
+  } catch {
+    return false; // private mode / storage blocked
+  }
+}
+
+function setWebSharing(on) {
+  try {
+    if (on) localStorage.setItem(WEB_SHARE_KEY, '1');
+    else localStorage.removeItem(WEB_SHARE_KEY);
+  } catch {
+    /* not fatal — sharing just won't persist across reloads */
+  }
+}
+
 const state = {
   session: null,
   profile: null,
@@ -508,21 +535,26 @@ function renderSettings() {
     </div>
 
     <div class="section-label">Location sharing</div>
-    <div class="banner banner-warning">
-      <strong>Browsers can't share in the background</strong>
-      This page can only send your location while it is open and on screen. For
-      sharing that keeps working with the phone locked, use the Android app.
-    </div>
     <div class="card card-pad">
       <div class="switch-row">
         <div style="flex:1">
-          <div class="row-name">Share my location</div>
+          <div class="row-name">Share my location from this browser</div>
           <div class="row-sub" id="sharing-status"></div>
         </div>
         <button class="toggle" id="toggle-sharing" role="switch"
-                aria-checked="${profile?.sharing_enabled ? 'true' : 'false'}"
-                aria-label="Share my location"></button>
+                aria-checked="${webSharingOn() ? 'true' : 'false'}"
+                aria-label="Share my location from this browser"></button>
       </div>
+      <p class="muted" style="font-size:12.5px;margin:14px 0 0;line-height:1.55">
+        Leave this off if you only came here to see where someone else is —
+        nothing is sent and you won't be asked for location permission.
+      </p>
+    </div>
+    <div class="banner banner-warning" style="margin-top:12px">
+      <strong>Browsers can't share in the background</strong>
+      Even switched on, this page can only send your location while it is open
+      and on screen. For sharing that keeps working with the phone locked, use
+      the Android app.
     </div>
 
     <div class="section-label">Account</div>
@@ -538,14 +570,14 @@ function renderSettings() {
     </p>`;
 
   const status = $('sharing-status');
-  status.textContent = !profile?.sharing_enabled
-    ? 'Off — nobody can see where you are.'
+  status.textContent = !webSharingOn()
+    ? "Off — you're only viewing."
     : state.sharing
       ? 'On — sending while this page is open.'
-      : 'On, but this page is not sending. Tap to allow location.';
+      : 'On, but not sending. Allow location access in your browser.';
 
   $('btn-copy-code').addEventListener('click', copyCode);
-  $('toggle-sharing').addEventListener('click', () => toggleSharing(!profile?.sharing_enabled));
+  $('toggle-sharing').addEventListener('click', () => toggleSharing(!webSharingOn()));
   $('btn-signout').addEventListener('click', signOut);
 }
 
@@ -569,6 +601,7 @@ async function copyCode() {
 
 async function toggleSharing(enable) {
   if (DEMO) {
+    setWebSharing(enable);
     state.profile.sharing_enabled = enable;
     state.sharing = enable;
     renderSettings();
@@ -585,6 +618,8 @@ async function toggleSharing(enable) {
   } else {
     stopWatching();
   }
+
+  setWebSharing(enable);
 
   const { data, error } = await sb
     .from('profiles')
@@ -924,8 +959,9 @@ async function showApp() {
   await loadData();
   subscribe();
 
-  // Resume sharing automatically if the account already has it switched on.
-  if (state.profile?.sharing_enabled) {
+  // Only resume if this browser was explicitly made a sender before. A viewer
+  // is never prompted for location.
+  if (webSharingOn()) {
     startWatching()
       .then(() => renderSettings())
       .catch(() => renderSettings());

@@ -67,6 +67,21 @@ const TILE = Buffer.from(
     page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`[${scheme}] ${m.text()}`); });
     page.on('pageerror', (e) => consoleErrors.push(`[${scheme}] pageerror: ${e.message}`));
 
+    // Count geolocation requests so we can prove a viewer is never prompted.
+    let geoAsked = 0;
+    await page.exposeFunction('__pfGeoAsked', () => { geoAsked++; });
+    await page.addInitScript(() => {
+      const wrap = (fn) => function (...args) {
+        window.__pfGeoAsked?.();
+        return fn.apply(navigator.geolocation, args);
+      };
+      const g = navigator.geolocation;
+      if (g) {
+        g.getCurrentPosition = wrap(g.getCurrentPosition);
+        g.watchPosition = wrap(g.watchPosition);
+      }
+    });
+
     await page.goto(`http://localhost:${PORT}/index.html?demo=1`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(900);
 
@@ -116,7 +131,34 @@ const TILE = Buffer.from(
       check('finder ID formatted', code.trim() === 'K7M-2QP4', `got "${code.trim()}"`);
       check('browser-background caveat is surfaced',
         (await page.locator('.banner-warning').textContent()).includes("can't share in the background"));
+
+      // A viewer-only user must never be nudged into broadcasting.
+      const toggleState = await page.locator('#toggle-sharing').getAttribute('aria-checked');
+      check('sharing defaults OFF in the browser', toggleState === 'false', `aria-checked=${toggleState}`);
+      const shareStatus = await page.locator('#sharing-status').textContent();
+      check('status says viewing only', shareStatus.includes('only viewing'), `got "${shareStatus.trim()}"`);
+      check('no geolocation was requested on load', geoAsked === 0, `${geoAsked} calls`);
+
       await page.screenshot({ path: `${SHOTS}/04-settings.png`, fullPage: true });
+
+      // Turning it on is a deliberate act, and it sticks across a reload.
+      await page.locator('#toggle-sharing').click();
+      await page.waitForTimeout(300);
+      const onState = await page.locator('#toggle-sharing').getAttribute('aria-checked');
+      check('toggle turns on when tapped', onState === 'true', `aria-checked=${onState}`);
+
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(700);
+      await page.locator('.tabbtn[data-goto="settings"]').click();
+      await page.waitForTimeout(300);
+      const persisted = await page.locator('#toggle-sharing').getAttribute('aria-checked');
+      check('sharing choice persists across reload', persisted === 'true', `aria-checked=${persisted}`);
+
+      // ...and back off again, leaving a clean slate for the later assertions.
+      await page.locator('#toggle-sharing').click();
+      await page.waitForTimeout(300);
+      const offAgain = await page.locator('#toggle-sharing').getAttribute('aria-checked');
+      check('toggle turns back off', offAgain === 'false', `aria-checked=${offAgain}`);
 
       // ── add-person modal + code normalisation ──
       await page.locator('.tabbtn[data-goto="people"]').click();
